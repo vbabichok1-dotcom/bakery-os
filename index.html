@@ -3255,14 +3255,15 @@ const Sync = {
     if (this.st && SyncCrypto.clean(this.st.code) === SyncCrypto.clean(code)) return toast('This device is already connected to that bakery.');
     toast('Looking for your bakery…');
     this.fetchRemote(code).then(db => {
-      if (!db || !db.settings || !Array.isArray(db.orders)) return toast('No bakery found for that code. Check the code on your other device.', null, 7000);
+      if (!db || !db.settings || !Array.isArray(db.orders)) { toast('No bakery found for that code. Check the code on your other device.', null, 7000); return this.welcomeIfEmpty(); }
       const mine = App.db && !App.db.meta.demo && (App.db.orders.length || App.db.products.length || App.db.customers.length);
       const doIt = () => { this.st = { code: SyncCrypto.pretty(code), last: Date.now() }; this.saveState(); this.setBase(canon(db)); this.status = 'ok'; this.apply(db); go('home'); toast(`Connected. ${db.settings.name || 'Your bakery'} is now on this device.`, null, 6000); };
       const what = `${db.settings.name || 'A bakery'} with ${db.orders.length} orders and ${db.customers.length} customers`;
       if (mine) confirmBox('Replace the data on this device?', `Found ${what}. It replaces what is on this device now (${App.db.orders.length} orders). Download a backup first if you want to keep it.`, 'Replace and connect', doIt);
       else confirmBox('Connect this device?', `Found ${what}. From now on this device and your other devices show the same bakery.`, 'Connect', doIt, false);
-    }).catch(e => { this.fail(e); toast(navigator.onLine === false ? 'You are offline. Connect to the internet and try again.' : 'Could not reach the sync service. Please try again.', null, 7000); });
+    }).catch(e => { this.fail(e); toast(navigator.onLine === false ? 'You are offline. Connect to the internet and try again.' : 'Could not reach the sync service. Please try again.', null, 7000); this.welcomeIfEmpty(); });
   },
+  welcomeIfEmpty() { const d = App.db; if (d && !d.meta.setupDone && !d.orders.length && !d.products.length && !$('.ov')) setTimeout(() => welcome(false), 1500); },
   stop() { this.st = null; try { localStorage.removeItem(SKEY); localStorage.removeItem(SBASE); } catch (e) { } this.status = 'off'; this.err = ''; }
 };
 
@@ -4206,9 +4207,9 @@ function welcome(fromDemo) {
 
 /* ---------- boot ---------- */
 function boot() {
-  const saved = Store.load();
-  if (saved && saved.settings) { setDb(saved, { silent: true }); render(); if (!saved.meta.setupDone && !saved.orders.length && !saved.products.length) welcome(false); }
-  else { setDb(emptyDb(), { silent: true }); render(); welcome(false); }
+  const saved = Store.load(), joining = /[#&]join=/.test(location.hash);
+  if (saved && saved.settings) { setDb(saved, { silent: true }); render(); if (!joining && !saved.meta.setupDone && !saved.orders.length && !saved.products.length) welcome(false); }
+  else { setDb(emptyDb(), { silent: true }); render(); if (!joining) welcome(false); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => { initEvents(); boot(); Sync.init(); });
